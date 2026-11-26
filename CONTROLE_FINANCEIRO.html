@@ -99,6 +99,7 @@ input[type=color].cor-in{width:34px;height:28px;padding:0;border:1px solid var(-
   .kpis .kpi{padding:8px 6px;}.kpis .kpi span{font-size:11px;}.kpis .kpi b{font-size:15px;}.kpis{gap:8px;}
 }
 table.tbl tr.calc td{font-weight:700;background:var(--soft);}
+table.tbl tr.calc.calc-n td{font-weight:400;}
 .scrollx{overflow-x:auto;}
 .inp{width:100%;min-width:64px;border:1px solid var(--border);border-radius:6px;padding:4px 5px;font-size:12px;background:var(--card);}
 select.inp{min-width:100px;}
@@ -1208,7 +1209,7 @@ function renderSalario(){
   const rm=Math.max(0,Math.min(11,refMonth));
   const head=`<tr><th>Campo</th>${MESES.map(m=>`<th>${m.slice(0,3)}</th>`).join('')}</tr>`;
   const editRow=(label,field)=>`<tr><td>${label}</td>${state.salario.meses.map((_,m)=>`<td>${moneyInput(`salario.meses.${m}.${field}`,state.salario.meses[m][field])}</td>`).join('')}</tr>`;
-  const calcRow=(label,arr)=>`<tr class="calc"><td>${label}</td>${arr.map(v=>`<td>${fmt(v)}</td>`).join('')}</tr>`;
+  const calcRow=(label,arr,forte)=>`<tr class="calc${forte?'':' calc-n'}"><td>${label}</td>${arr.map(v=>`<td>${fmt(v)}</td>`).join('')}</tr>`;
   const rSal=c.sal[rm],rFer=c.fer[rm],rDec=c.dec[rm];
   const fdiasRow=`<tr><td>Dias de Férias</td>${state.salario.meses.map((md,m)=>`<td>${numInput(`salario.meses.${m}.fdias`,md.fdias)}</td>`).join('')}</tr>`;
   const fvalorDiaRow=`<tr><td>Valor do Dia (R$)<br><span class="hint" style="font-weight:400">vazio = usa Horas Normais ÷ 30</span></td>${state.salario.meses.map((md,m)=>`<td>${moneyInput(`salario.meses.${m}.fvalorDia`,md.fvalorDia)}</td>`).join('')}</tr>`;
@@ -1241,7 +1242,7 @@ function renderSalario(){
     ${calcRow('IR pela tabela',c.sal.map(x=>x.irTabela))}
     ${calcRow('Redução (Lei 15.270/2025)',c.sal.map(x=>-x.reducao))}
     ${calcRow('IRRF Final',c.sal.map(x=>x.irrf))}
-    ${calcRow('Salário Líquido',c.sal.map(x=>x.liq))}
+    ${calcRow('Salário Líquido',c.sal.map(x=>x.liq),true)}
     </tbody></table></div>
     <p class="hint">"Horas Normais" já em R$ (o próprio salário base, sempre no valor cheio — é a partir dele que férias e 13º são calculados). O "Desconto de Férias no Salário" é para lançar manualmente, no(s) mês(es) certo(s) da sua folha, os dias de férias que você já recebeu antecipado e que por isso não entram no salário normal daquele mês (reduz o Salário Bruto, então INSS e IRRF já recalculam sobre o valor menor) — se as férias caírem entre dois meses, é só dividir o valor entre eles. A base do IR usa o <b>maior valor</b> entre o INSS e o "Desconto usado na base do IR" (desconto simplificado, editável na tabela mais abaixo) — assim como manda a Lei 15.191/2025. A "Redução" aplica a Lei 15.270/2025, calculada sobre o salário bruto, e nunca deixa o IRRF final negativo.</p>
   </div>
@@ -1258,7 +1259,7 @@ function renderSalario(){
     ${calcRow('Valor Bruto',c.fer.map(x=>x.bruto))}
     ${calcRow('INSS',c.fer.map(x=>x.inss))}
     ${calcRow('IRRF',c.fer.map(x=>x.irrf))}
-    ${calcRow('Férias Líquido',c.fer.map(x=>x.liq))}
+    ${calcRow('Férias Líquido',c.fer.map(x=>x.liq),true)}
     </tbody></table></div>
     <p class="hint">Informe quantos dias de férias você vai tirar em cada mês — o valor do dia já é sugerido automaticamente a partir das "Horas Normais" daquele mês (÷30), mas pode ser sobrescrito. O bônus de 1/3 constitucional é somado automaticamente.</p>
     ${state.salario.meses.map((md,mm)=>{const dias=Number(md.fdias)||0;
@@ -1275,7 +1276,7 @@ function renderSalario(){
   ${editRow('Descontos','dd')}
   ${calcRow('INSS',c.dec.map(x=>x.inss))}
   ${calcRow('IRRF',c.dec.map(x=>x.irrf))}
-  ${calcRow('13º Líquido',c.dec.map(x=>x.liq))}
+  ${calcRow('13º Líquido',c.dec.map(x=>x.liq),true)}
   </tbody></table></div>
   <p class="hint">Dica: a 1ª parcela do 13º (normalmente paga em novembro) costuma vir sem descontos de INSS/IR — lance só o valor da 2ª parcela em dezembro com o total que sofre desconto, e a 1ª parcela como um valor à parte em novembro.</p>
   </div>
