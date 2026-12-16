@@ -1856,7 +1856,7 @@ function defaultQaMonth(){
 }
 function openQuickAdd(){
   qa={tipo:'Despesa',mes:defaultQaMonth(),desc:'',valor:0,sub:padraoSub(),cat:padraoCatR(),conta:'',destino:'',status:'A Pagar',data:'',parcelado:false,parcelas:2};
-  renderQuickAddModal();
+  renderQuickAddModal();qaFocus('desc');
 }
 function closeQuickAdd(){qa=null;renderQuickAddModal();}
 function applyQaTipoDefaults(){
@@ -2078,7 +2078,7 @@ document.addEventListener('click',e=>{
     case 'removeRecorrenteD': { const t=state.recorrentes.desp[i]; if(!confirmDelete(`Excluir a saída recorrente "${t?.nome}"? Os lançamentos já gerados em meses anteriores NÃO serão apagados.`))return; state.recorrentes.desp.splice(i,1); logChange(`Saída recorrente "${t?.nome}" excluída (lançamentos já gerados permanecem)`); break; }
     case 'clearLog': if(confirmDelete('Limpar todo o histórico de alterações? Essa ação não pode ser desfeita.')){state.log=[];} break;
     case 'openQuickAdd': openQuickAdd(); return;
-    case 'qaSetTipo': qa.tipo=btn.dataset.tipo; applyQaTipoDefaults(); renderQuickAddModal(); return;
+    case 'qaSetTipo': qa.tipo=btn.dataset.tipo; applyQaTipoDefaults(); renderQuickAddModal(); qaFocus('desc'); return;
     case 'qaCancel': closeQuickAdd(); return;
     case 'qaSubmit': submitQuickAdd(); return;
     case 'searchGoto': {
