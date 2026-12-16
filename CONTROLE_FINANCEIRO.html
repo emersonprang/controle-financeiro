@@ -104,6 +104,12 @@ table.tbl tr.calc.calc-n td{font-weight:400;}
 .inp{width:100%;min-width:64px;border:1px solid var(--border);border-radius:6px;padding:4px 5px;font-size:12px;background:var(--card);}
 select.inp{min-width:100px;}
 .hint{font-size:11.5px;color:var(--muted);margin-top:6px;}
+.info-btn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;min-width:20px;padding:0;margin-left:6px;vertical-align:middle;border-radius:50%;border:1.5px solid var(--muted);background:transparent;color:var(--muted);font:italic 700 12px/1 Georgia,serif;cursor:pointer}
+.info-btn:hover,.info-btn[aria-expanded=true]{background:var(--accent,#2563eb);border-color:var(--accent,#2563eb);color:#fff}
+.info-btn:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}
+.info-panel{background:var(--soft);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:12.5px;color:var(--text);line-height:1.55;max-width:100%;overflow-wrap:anywhere}
+.info-panel p{margin:0 0 6px}.info-panel p:last-child{margin-bottom:0}
+.info-panel[hidden]{display:none}
 .muted{color:var(--muted);text-align:center;padding:12px;}
 .bar{background:var(--track);border-radius:6px;height:9px;width:110px;overflow:hidden;display:inline-block;vertical-align:middle;}
 .barfill{display:block;height:100%;max-width:100%;background:var(--green);transition:width .25s;}
@@ -155,6 +161,16 @@ body.sidebar-collapsed{padding-left:68px;}body.sidebar-collapsed nav#nav{width:6
 .search-empty{padding:12px;color:var(--muted);font-size:12.5px}
 .fab{position:fixed;right:24px;bottom:24px;width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border:none;font-size:28px;line-height:1;cursor:pointer;box-shadow:0 6px 18px rgba(79,70,229,.45);z-index:45}
 .fab:hover{filter:brightness(1.08)}
+.fab-sec{position:fixed;right:30px;bottom:92px;width:44px;height:44px;border-radius:50%;background:var(--card);color:var(--text);border:1.5px solid var(--border);cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.25);z-index:45;display:none;align-items:center;justify-content:center;padding:0}
+.fab-sec.show{display:flex}.fab-sec svg{width:22px;height:22px}
+.fab-sec:hover,.fab-sec[aria-expanded=true]{border-color:#4f46e5;color:#4f46e5}
+.fab-sec:focus-visible{outline:2px solid #4f46e5;outline-offset:2px}
+.saldo-panel{position:fixed;right:24px;bottom:148px;width:min(340px,calc(100vw - 32px));max-height:min(60vh,460px);overflow:auto;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);z-index:46;padding:12px 14px}
+.saldo-panel[hidden]{display:none}
+.saldo-panel .sp-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.saldo-panel .sp-head b{font-size:14px}
+.saldo-panel .sp-x{border:none;background:transparent;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:2px 6px}
+@media(max-width:760px){.fab-sec{right:22px;bottom:78px}.saldo-panel{right:16px;left:16px;width:auto;bottom:134px}}
 @media(max-width:760px){.fab{right:16px;bottom:16px;width:52px;height:52px;font-size:26px}}
 .qa-overlay{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px}
 .qa-modal{background:var(--card);border-radius:16px;padding:20px;max-width:420px;width:100%;max-height:88vh;overflow-y:auto}
@@ -269,6 +285,8 @@ input.inp.money{text-align:right;font-variant-numeric:tabular-nums;}
     <div class="card"><h3>🍰 Saídas por categoria no mês</h3><div class="chartbox pie"><canvas id="chDashPie" width="490" height="280" style="display: block; box-sizing: border-box; height: 280px; width: 490.5px;"></canvas></div></div>
   </div></main>
 <button id="fabQuickAdd" class="fab" data-action="openQuickAdd" title="Novo lançamento rápido">+</button>
+<button id="fabSaldos" class="fab-sec" type="button" data-action="toggleSaldos" title="Saldo por conta" aria-label="Saldo por conta" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3"/><path d="M21 10v5h-4a2.5 2.5 0 0 1 0-5z"/></svg></button>
+<div id="saldoPanel" class="saldo-panel" role="dialog" aria-label="Saldo por conta" hidden><div class="sp-head"><b id="saldoPanelTitulo">Saldo por Conta (atual)</b><button type="button" class="sp-x" data-action="toggleSaldos" aria-label="Fechar">×</button></div><div id="saldoPanelBody"></div></div>
 <div id="quickAddOverlay" class="qa-overlay" style="display:none">
   <div id="quickAddRoot"></div>
 </div>
@@ -773,10 +791,19 @@ function buildDefault(){
 function advanceYear(){
   const anoAtual=state.meta.ano||new Date().getFullYear();
   const anoProximo=anoAtual+1;
-  if(!confirm(`Encerrar ${anoAtual} e iniciar ${anoProximo}?\n\nOs saldos finais de dezembro de cada conta serão usados como saldo inicial de ${anoProximo}. Os lançamentos e a folha de ${anoAtual} ficam guardados no histórico do próprio arquivo (não são apagados) e as categorias, contas, metas e o orçamento planejado são mantidos para o novo ano.\n\nEssa ação não pode ser desfeita automaticamente. Recomendado: use "Baixar Cópia" antes de continuar.`))return;
+  if(!confirm(`Encerrar ${anoAtual} e iniciar ${anoProximo}?\n\nOs saldos finais de dezembro de cada conta serão usados como saldo inicial de ${anoProximo}, e as entradas e saídas ainda pendentes de dezembro ("A Receber" / "A Pagar", inclusive salário, férias e 13º ainda não recebidos) passam para janeiro de ${anoProximo}. Os lançamentos e a folha de ${anoAtual} ficam guardados no histórico do próprio arquivo (não são apagados) e as categorias, contas, metas e o orçamento planejado são mantidos para o novo ano.\n\nEssa ação não pode ser desfeita automaticamente. Recomendado: use "Baixar Cópia" antes de continuar.`))return;
   backupEvento('antes-de-avancar-ano');
   const c=computeAll();
   const finalSnap=c.snaps[11]||state.contas.map(x=>Number(x.saldo)||0);
+  // Pendentes de dezembro (A Receber / A Pagar) seguem para janeiro do próximo ano.
+  const stL=x=>String(x&&x.status||'').trim().toLowerCase();
+  const marca=`${MESES[11]}/${anoAtual}`;
+  const copiaPend=x=>{const y=JSON.parse(JSON.stringify(x));delete y.recId;delete y.customizado;delete y.impKey;y.carregadoDe=marca;return y;};
+  const pendRec=(state.meses[11].rec||[]).filter(x=>stL(x)==='a receber').map(copiaPend);
+  const pendDesp=(state.meses[11].desp||[]).filter(x=>stL(x)==='a pagar').map(copiaPend);
+  ((c.autoRec&&c.autoRec[11])||[]).filter(a=>stL(a)==='a receber'&&(Number(a.valor)||0)>0).forEach(a=>{
+    pendRec.push({desc:`${a.desc} (${marca})`,valor:round2(a.valor),cat:a.cat||'Proventos',conta:a.conta||'',status:'A Receber',data:a.data||'',carregadoDe:marca,criadoEm:stampNow()});
+  });
   if(!Array.isArray(state.historico))state.historico=[];
   const {historico,log,...toArchive}=state;
   state.historico.unshift({ano:anoAtual,arquivadoEm:new Date().toISOString(),dados:JSON.parse(JSON.stringify(toArchive))});
@@ -786,7 +813,10 @@ function advanceYear(){
     descOc:0,descFerias:0,fh:0,fd:0,dv:0,dd:0,
     rConta:'',rStatus:'A Receber',rData:'',fConta:'',fStatus:'A Receber',fData:'',dConta:'',dStatus:'A Receber',dData:''
   }));
-  state.meses=Array.from({length:12},()=>({rec:[],desp:[]}));
+  state.meses=Array.from({length:12},()=>({rec:[],desp:[],trans:[]}));
+  state.meses[0].rec.push(...pendRec);
+  state.meses[0].desp.push(...pendDesp);
+  const nPend=pendRec.length+pendDesp.length;
   let parcelasInjetadas=0;
   if(Array.isArray(state.parcelasPendentes)&&state.parcelasPendentes.length){
     state.parcelasPendentes.forEach(p=>{
@@ -799,10 +829,10 @@ function advanceYear(){
   }
   state.meta.ano=anoProximo;
   state.meta.saldoInicial=round2(finalSnap.reduce((a,b)=>a+(Number(b)||0),0));
-  logChange(`Ano encerrado: ${anoAtual} → ${anoProximo}. Saldos finais de dezembro copiados como saldo inicial do novo ano.${parcelasInjetadas?` ${parcelasInjetadas} parcela(s) programada(s) foram lançadas automaticamente em ${anoProximo}.`:''}`);
+  logChange(`Ano encerrado: ${anoAtual} → ${anoProximo}. Saldos finais de dezembro copiados como saldo inicial do novo ano.${nPend?` ${nPend} lançamento(s) pendente(s) de dezembro passaram para janeiro de ${anoProximo}.`:''}${parcelasInjetadas?` ${parcelasInjetadas} parcela(s) programada(s) foram lançadas automaticamente em ${anoProximo}.`:''}`);
   currentTab='config';
   renderCurrent();
-  alert(`Ano ${anoProximo} iniciado! Os dados de ${anoAtual} foram arquivados dentro deste mesmo arquivo (campo "historico") e o saldo inicial de ${anoProximo} já reflete o saldo final de dezembro de ${anoAtual}.${parcelasInjetadas?` Também lancei ${parcelasInjetadas} parcela(s) que estavam programadas para este ano.`:''}`);
+  alert(`Ano ${anoProximo} iniciado! Os dados de ${anoAtual} foram arquivados dentro deste mesmo arquivo (campo "historico") e o saldo inicial de ${anoProximo} já reflete o saldo final de dezembro de ${anoAtual}.${nPend?` Também levei ${nPend} lançamento(s) pendente(s) de dezembro para janeiro (marcados com ↪).`:''}${parcelasInjetadas?` Também lancei ${parcelasInjetadas} parcela(s) que estavam programadas para este ano.`:''}`);
 }
 
 /* ---- Render: Dashboard ---- */
@@ -1102,8 +1132,8 @@ function renderConfig(){
       <div class="kpi" style="text-align:left;padding:14px"><span>Virar o ano</span><button class="btn" data-action="advanceYear" style="margin-top:4px;width:100%">➡️ Avançar para ${ano+1}</button></div>
     </div>
     <p class="hint">Alterar o campo "Ano em edição" só atualiza o rótulo exibido e os limites de data dos lançamentos. Para efetivamente encerrar ${ano} — copiando os saldos finais de dezembro como saldo inicial do próximo ano e arquivando os lançamentos atuais — use o botão "Avançar para ${ano+1}".</p>
-    ${historico.length?`<p class="hint"><b>Anos já arquivados:</b> ${historico.map(h=>`${h.ano} (encerrado em ${new Date(h.arquivadoEm).toLocaleDateString('pt-BR')})`).join(', ')}</p>`:''}
-    ${(state.parcelasPendentes||[]).length?`<p class="hint">🔢 <b>${state.parcelasPendentes.length} parcela(s)</b> programada(s) de compras parceladas serão lançadas automaticamente quando você avançar para ${ano+1}.</p>`:''}
+    ${historico.length?`<p class="hint keep"><b>Anos já arquivados:</b> ${historico.map(h=>`${h.ano} (encerrado em ${new Date(h.arquivadoEm).toLocaleDateString('pt-BR')})`).join(', ')}</p>`:''}
+    ${(state.parcelasPendentes||[]).length?`<p class="hint keep">🔢 <b>${state.parcelasPendentes.length} parcela(s)</b> programada(s) de compras parceladas serão lançadas automaticamente quando você avançar para ${ano+1}.</p>`:''}
   </div>
   <div class="card"><h3>Saldo Inicial do Ano</h3><div class="kpi" style="text-align:left;padding:14px"><span>Calculado automaticamente pela soma dos saldos das contas, carteiras e investimentos cadastrados abaixo.</span><b class="pos" style="font-size:22px">${fmt(saldoInicialCalculado)}</b></div><p class="hint">Este valor não é editável diretamente. Para alterá-lo, atualize os saldos das Contas / Carteiras.</p></div>
   </div>
@@ -1183,7 +1213,7 @@ function renderConfig(){
     <p class="hint">Estes botões ficam só aqui para ninguém clicar sem querer.</p>
     <div style="display:flex;flex-direction:column;gap:12px">
       <div><button class="btn" data-action="download">⬇️ Baixar Cópia</button><div class="hint" style="margin-top:4px">Baixa um arquivo .html com todos os seus dados embutidos. Guarde onde quiser (computador, e-mail, outro serviço de nuvem).</div></div>
-      <div><button class="btn danger" data-action="reset">↺ Restaurar Padrão</button><div class="hint" style="margin-top:4px"><b>Apaga todos os seus dados</b> e volta ao modelo inicial do app (o histórico de alterações é mantido). Se estiver conectado ao Google Drive, uma cópia é guardada antes em Backups.</div></div>
+      <div><button class="btn danger" data-action="reset">↺ Restaurar Padrão</button><div class="hint keep" style="margin-top:4px"><b>Apaga todos os seus dados</b> e volta ao modelo inicial do app (o histórico de alterações é mantido). Se estiver conectado ao Google Drive, uma cópia é guardada antes em Backups.</div></div>
     </div></div>
 `;
 }
@@ -1442,6 +1472,7 @@ function renderMonth(m){
       c5=selectInput(P+'.status',o.status,statusOptR);del='removeRec';
       sumContas=contaIcoNome(o.conta);
       if(o.recId)badges+='<span title="Lançamento recorrente" style="margin-right:4px">🔁</span>';
+      if(o.carregadoDe)badges+=`<span title="Pendente de ${escAttr(o.carregadoDe)}" style="margin-right:4px">↪</span>`;
     }else if(it.side==='desp'){
       ico='out';desc=o.desc;sinal='− ';
       c3=['Subcategoria',selectInput(P+'.sub',o.sub,['',...subNames])];
@@ -1450,6 +1481,7 @@ function renderMonth(m){
       sumContas=contaIcoNome(o.conta);
       if(o.recId)badges+='<span title="Lançamento recorrente" style="margin-right:4px">🔁</span>';
       if(o.parcela)badges+=`<span title="Parcela ${o.parcela.atual} de ${o.parcela.total}" style="margin-right:4px">🔢</span>`;
+      if(o.carregadoDe)badges+=`<span title="Pendente de ${escAttr(o.carregadoDe)}" style="margin-right:4px">↪</span>`;
     }else{
       ico='tr';desc=o.desc||'Transferência';sinal='';
       c3=['Destino',`<span class="cwrap"><span class="lseta" title="Conta de destino">→</span>${contaSel(P+'.destino',o.destino||'',['',...opcoesConta(o.destino)])}</span>`];
@@ -1510,11 +1542,11 @@ function renderMonth(m){
       <button class="btn small" data-action="addDesp" data-m="${m}">+ Saída</button>
       <button class="btn small" data-action="addTrans" data-m="${m}">+ Transferência</button></div></div>
     <div class="lchips">${chip('todos','','Todos',base.length)}${chip('rec',tipoIco('in'),'Entradas',qtdLado('rec'))}${chip('desp',tipoIco('out'),'Saídas',qtdLado('desp'))}${chip('trans',tipoIco('tr'),'Transf.',qtdLado('trans'))}</div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px"><button type="button" class="btn small" data-action="lancFiltrosToggle">🔎 Filtrar e ordenar${nAtivos?` (${nAtivos})`:''} ${lancFiltrosAberto?'▴':'▾'}</button>${(nAtivos||lancSort.col)?`<span class="hint">Mostrando <b>${visiveis.length}</b> de ${itens.length} lançamentos</span>`:''}</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 8px"><button type="button" class="btn small" data-action="lancFiltrosToggle">🔎 Filtrar e ordenar${nAtivos?` (${nAtivos})`:''} ${lancFiltrosAberto?'▴':'▾'}</button>${(nAtivos||lancSort.col)?`<span class="hint keep">Mostrando <b>${visiveis.length}</b> de ${itens.length} lançamentos</span>`:''}</div>
     ${lancFiltrosAberto?filtrosHtml:''}
     ${bannerBusca}
     <div class="ltot"><span>${tipoIco('in')}${fmt(somaLado('rec'))}</span><span>${tipoIco('out')}${fmt(somaLado('desp'))}</span><span>${tipoIco('tr')}${fmt(somaLado('trans'))}</span></div>
-    <details class="hint" style="margin-bottom:8px"><summary style="cursor:pointer">Como esta lista funciona</summary>📌 entrada da folha (vem da aba Salário, fica fixa no topo e conta como entrada) · 🔁 lançamento recorrente · 🔢 parcela de compra parcelada · ✓ efetivado · ◷ pendente. Os totais (↓ entradas, ↑ saídas, ⇄ transferências) somam tudo o que está na lista, inclusive Ajustes; as transferências só movimentam dinheiro entre contas e não entram nos totais do topo. Ordem padrão: por data (ou data de criação); lançamentos antigos sem data ficam primeiro, na ordem em que foram lançados. Ao escolher uma ordenação (clicando no título da coluna ou em "Ordenar por"), as entradas da folha 📌 deixam de ficar fixas no topo. Os filtros de conta, categoria, status e data valem para a lista e também para os totais acima. No celular, toque numa linha para abrir e editar. Mudar a <b>data</b> para outro mês move o lançamento para aquele mês (com opção de desfazer).</details>
+    <details class="hint" style="margin-bottom:8px"><summary style="cursor:pointer">Como esta lista funciona</summary>📌 entrada da folha (vem da aba Salário, fica fixa no topo e conta como entrada) · ↪ pendente trazido do ano anterior · 🔁 lançamento recorrente · 🔢 parcela de compra parcelada · ✓ efetivado · ◷ pendente. Os totais (↓ entradas, ↑ saídas, ⇄ transferências) somam tudo o que está na lista, inclusive Ajustes; as transferências só movimentam dinheiro entre contas e não entram nos totais do topo. Ordem padrão: por data (ou data de criação); lançamentos antigos sem data ficam primeiro, na ordem em que foram lançados. Ao escolher uma ordenação (clicando no título da coluna ou em "Ordenar por"), as entradas da folha 📌 deixam de ficar fixas no topo. Os filtros de conta, categoria, status e data valem para a lista e também para os totais acima. No celular, toque numa linha para abrir e editar. Mudar a <b>data</b> para outro mês move o lançamento para aquele mês (com opção de desfazer).</details>
     <div class="scrollx"><div class="lgrid">
       <div class="lhead">${hs('desc','Descrição')}${hs('valor','Valor')}${hs('cat','Categoria / Destino')}${hs('conta','Conta / Origem')}${hs('status','Status')}${hs('data','Data')}<div></div></div>
       ${visiveis.map(lancRow).join('')||'<div class="muted" style="padding:10px">Nenhum lançamento neste filtro.</div>'}
@@ -1570,11 +1602,10 @@ function renderMonth(m){
 
   ${cartaoCard}
 
-  <div class="grid2">
+  ${(saldoPanelHtml=`<div class="scrollx"><table class="tbl compacta"><thead><tr><th>Conta</th><th style="text-align:right">Saldo</th></tr></thead><tbody>${contaRows}</tbody></table></div>`,'')}
+  <div class="grid2" style="grid-template-columns:1fr">
     <div class="card"><h3>Meta x Real por Categoria</h3><div class="scrollx"><table class="tbl">
     <thead><tr><th>Categoria</th><th>Real</th><th>Meta</th><th>% Consumido</th></tr></thead><tbody>${metaCat}</tbody></table></div></div>
-    <div class="card"><h3>Saldo por Conta (atual)</h3><div class="scrollx"><table class="tbl compacta">
-    <thead><tr><th>Conta</th><th style="text-align:right">Saldo</th></tr></thead><tbody>${contaRows}</tbody></table></div></div>
   </div>`;
 }
 
@@ -1731,6 +1762,38 @@ function lancAfterRender(){
   el.scrollIntoView({block:'center'});
   if(window.innerWidth>760&&!el.classList.contains('hl')){const inp=el.querySelector('.ldet input[type=text]');if(inp){inp.focus();inp.select();}}
 }
+let saldoPanelHtml='';
+const infoAbertos=new Set();
+function fecharSaldos(){const pn=document.getElementById('saldoPanel'),b=document.getElementById('fabSaldos');if(pn)pn.hidden=true;if(b)b.setAttribute('aria-expanded','false');}
+function syncSaldosFab(){const b=document.getElementById('fabSaldos'),pn=document.getElementById('saldoPanel');if(!b||!pn)return;const noMes=!!(currentTab&&/^m\d+$/.test(currentTab));b.classList.toggle('show',noMes);if(noMes){document.getElementById('saldoPanelBody').innerHTML=saldoPanelHtml;const t=document.getElementById('saldoPanelTitulo');if(t)t.textContent='Saldo por Conta (atual) · '+(typeof MESES!=='undefined'?MESES[parseInt(currentTab.slice(1))]:'');}else fecharSaldos();}
+function infoify(root){
+  const cands=[...root.querySelectorAll('p.hint,div.hint,details.hint,.cardhead>span.hint')].filter(e=>!e.classList.contains('keep')&&!e.querySelector('button,input,select')&&!/^\s*⚠️/.test(e.textContent));
+  const grupos=new Map();let seq=0;
+  cands.forEach(e=>{
+    let anchor=null;const card=e.closest('.card');
+    if(card){for(const h of card.querySelectorAll('h3')){if(h.compareDocumentPosition(e)&Node.DOCUMENT_POSITION_FOLLOWING)anchor=h;else break;}}
+    let html;
+    if(e.tagName==='DETAILS'){const c=e.cloneNode(true);c.querySelector('summary')?.remove();html=c.innerHTML;}else html=e.innerHTML;
+    if(!anchor){
+      const k='i'+(seq++)+':'+(e.textContent||'').slice(0,30);
+      const w=document.createElement('span');w.innerHTML=infoBtnHtml(k)+`<div class="info-panel" data-ik="${escAttr(k)}" ${infoAbertos.has(k)?'':'hidden'}></div>`;
+      w.querySelector('.info-panel').innerHTML=html;e.replaceWith(...w.childNodes);return;
+    }
+    if(!grupos.has(anchor))grupos.set(anchor,[]);grupos.get(anchor).push(html);e.remove();
+  });
+  const usados={};
+  grupos.forEach((htmls,h)=>{
+    const base=(h.textContent||'').trim().slice(0,40);usados[base]=(usados[base]||0)+1;
+    const k='h:'+base+'#'+usados[base];
+    h.insertAdjacentHTML('beforeend',infoBtnHtml(k));
+    const panel=document.createElement('div');panel.className='info-panel';panel.dataset.ik=k;if(!infoAbertos.has(k))panel.hidden=true;
+    panel.innerHTML=htmls.map(x=>`<p>${x}</p>`).join('');
+    const ref=h.parentElement&&h.parentElement.classList.contains('cardhead')?h.parentElement:h;
+    ref.insertAdjacentElement('afterend',panel);
+  });
+  root.querySelectorAll('.info-btn').forEach(b=>b.setAttribute('aria-expanded',infoAbertos.has(b.dataset.k)?'true':'false'));
+}
+function infoBtnHtml(k){return `<button type="button" class="info-btn" data-action="toggleInfo" data-k="${escAttr(k)}" aria-label="Mostrar explicação" title="Explicação" aria-expanded="false">i</button>`;}
 function renderCurrent(){_renderCurrent0();lancAfterRender();}
 function _renderCurrent0(){applyTheme();applyChartTheme();
   syncRecorrentes();
@@ -1743,6 +1806,8 @@ function _renderCurrent0(){applyTheme();applyChartTheme();
   else if(currentTab==='investimentos') app.innerHTML=renderInvestimentos();
   else if(currentTab==='resumo'){app.innerHTML=renderResumo();renderCharts();}
   else if(currentTab.startsWith('m')){const m=parseInt(currentTab.slice(1));app.innerHTML=renderMonth(m);}
+  infoify(app);
+  syncSaldosFab();
   updateActiveTab();
   document.title=`Controle Financeiro ${state.meta?.ano||''}`;
   persist();
@@ -1799,6 +1864,8 @@ function applyQaTipoDefaults(){
   else if(qa.tipo==='Receita'){qa.status='A Receber';if(!qa.cat)qa.cat=padraoCatR();}
   else{qa.status='';}
 }
+function qaParcHintTxt(){return `O valor acima é o valor de <b>cada parcela</b>. Vou criar uma saída em ${qa.parcelas||2} meses seguidos a partir do mês escolhido, com "(1/${qa.parcelas||2})", "(2/${qa.parcelas||2})" etc. na descrição.`;}
+function qaFocus(k){const el=document.querySelector('#quickAddRoot [data-qa="'+k+'"]');if(el){el.focus();if(el.select&&el.type==='text')el.select();}}
 function renderQuickAddModal(){
   const overlay=document.getElementById('quickAddOverlay');
   const root=document.getElementById('quickAddRoot');
@@ -1813,7 +1880,7 @@ function renderQuickAddModal(){
       <div class="qa-field"><label>Status</label><select class="inp" data-qa="status">${['Pago','A Pagar'].map(s=>`<option value="${s}" ${s===qa.status?'selected':''}>${s}</option>`).join('')}</select></div>
       <div class="qa-field"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-qa="parcelado" ${qa.parcelado?'checked':''} style="width:15px;height:15px"> 🔢 Compra parcelada</label></div>
       ${qa.parcelado?`<div class="qa-field"><label>Número de parcelas</label><input type="number" min="2" max="48" step="1" class="inp" data-qa="parcelas" data-num="1" value="${qa.parcelas||2}"></div>
-      <p class="hint" style="margin:-4px 0 4px">O valor acima é o valor de <b>cada parcela</b>. Vou criar uma saída em ${qa.parcelas||2} meses seguidos a partir do mês escolhido, com "(1/${qa.parcelas||2})", "(2/${qa.parcelas||2})" etc. na descrição.</p>`:''}`;
+      <p class="hint" id="qaParcHint" style="margin:-4px 0 4px">${qaParcHintTxt()}</p>`:''}`;
   }else if(qa.tipo==='Receita'){
     fields=`<div class="qa-field"><label>Categoria</label><select class="inp" data-qa="cat">${state.catR.map(c=>`<option value="${escAttr(c)}" ${c===qa.cat?'selected':''}>${escHtml(c)}</option>`).join('')}</select></div>
       <div class="qa-field"><label>Conta</label><select class="inp" data-qa="conta">${['',...opcoesConta(qa.conta)].map(c=>`<option value="${escAttr(c)}" ${c===qa.conta?'selected':''}>${c?escHtml(c):'—'}</option>`).join('')}</select></div>
@@ -1904,11 +1971,14 @@ document.addEventListener('change',e=>{
   if(t.dataset.import==='opt'&&importPending){importPending.opts[t.dataset.opt]=t.checked;importPending.plan=buildImportPlan(importPending.data,importPending.opts);renderCurrent();return;}
   if(t.dataset.qa){
     let v = t.type==='checkbox' ? t.checked : t.value;
-    if(t.dataset.money){const r=evalMoney(v);if(r===null){alert('Não entendi esse valor. Use números e + − × ÷ (ex.: 24+6 ou 100/4).');renderQuickAddModal();return;}v=r;}
+    if(t.dataset.money){const r=evalMoney(v);if(r===null){alert('Não entendi esse valor. Use números e + − × ÷ (ex.: 24+6 ou 100/4).');renderQuickAddModal();qaFocus('valor');return;}v=r;}
     else if(t.dataset.num)v=parseFloat(v)||0;
     qa[t.dataset.qa]=v;
     if(t.dataset.qa==='tipo')applyQaTipoDefaults();
-    renderQuickAddModal();
+    /* Não recria o formulário a cada campo (isso fazia o Tab voltar ao início): só atualiza o que mudou */
+    if(t.dataset.money)t.value=fmtNum(v);
+    if(t.dataset.qa==='parcelas'){const h=document.getElementById('qaParcHint');if(h)h.innerHTML=qaParcHintTxt();}
+    if(t.dataset.qa==='parcelado'){renderQuickAddModal();qaFocus('parcelado');}
     return;
   }
   const path=t.dataset.path;if(!path)return;
@@ -1956,7 +2026,9 @@ document.addEventListener('change',e=>{
 
   renderCurrent();
 });
+document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharSaldos();});
 document.addEventListener('click',e=>{
+  if(!e.target.closest('#saldoPanel,#fabSaldos'))fecharSaldos();
   const tabBtn=e.target.closest('.tabbtn');
   if(tabBtn){currentTab=tabBtn.dataset.tab; if(window.innerWidth<=760)document.body.classList.remove('mobile-sidebar-open'); renderCurrent();return;}
   const go=e.target.closest('[data-tab-go]'); if(go){currentTab=go.dataset.tabGo;renderCurrent();return;}
@@ -1985,6 +2057,8 @@ document.addEventListener('click',e=>{
       if(!state.meses[m].trans) state.meses[m].trans=[];
       state.meses[m].trans.push({desc:'Transferência',valor:0,origem:'',destino:'',data:'',criadoEm:stampNow()}); lancFocusKey='trans:'+(state.meses[m].trans.length-1); lancOpen.add(lancFocusKey); break;
     case 'removeTrans': { const tr=state.meses[m].trans[i]; if(!confirmDelete(`Excluir a transferência "${tr?.desc}" (${fmt(tr?.valor)})?`))return; state.meses[m].trans.splice(i,1); lancOpen.clear(); logChange(`Transferência "${tr?.desc}" (${fmt(tr?.valor)}, ${MESES[m]}) excluída`); break; }
+    case 'toggleSaldos': { const pn=document.getElementById('saldoPanel'),b=document.getElementById('fabSaldos'); const abrir=pn.hidden&&btn.id==='fabSaldos'; pn.hidden=!abrir; b.setAttribute('aria-expanded',abrir?'true':'false'); return; }
+    case 'toggleInfo': { const k=btn.dataset.k; const pn=[...document.querySelectorAll('.info-panel')].find(x=>x.dataset.ik===k); if(!pn)return; const abrir=pn.hidden; pn.hidden=!abrir; btn.setAttribute('aria-expanded',abrir?'true':'false'); if(abrir)infoAbertos.add(k); else infoAbertos.delete(k); return; }
     case 'advanceYear': advanceYear(); return;
     case 'toggleLanc': { const row=btn.closest('.lrow'); if(row){ row.classList.toggle('open'); const k=row.dataset.lkey; if(row.classList.contains('open'))lancOpen.add(k); else lancOpen.delete(k);} return; }
     case 'lancFiltro': lancFiltro=btn.dataset.f||'todos'; renderCurrent(); return;
@@ -2453,7 +2527,7 @@ function renderBackupCard(){
     ${conflito}
     <p class="hint">${conectado?`O app guarda uma cópia datada no seu Google Drive no máximo uma vez por semana (a versão que estava no Drive antes de ser sobrescrita) e também antes de ações arriscadas: restaurar, resolver conflito, avançar de ano e importar planilha. Ficam os ${BACKUP_KEEP} mais recentes (os antigos vão para a lixeira do Drive).`:'Conecte sua conta Google (card ao lado) para ter backups automáticos no Drive. Sem conexão, use "Baixar Cópia" (card "Cópia e restauração", logo abaixo) de tempos em tempos.'}</p>
     ${conectado?`<div class="bk-list">${gBackups.length?gBackups.map(f=>`<div class="bk-item"><div><b style="white-space:nowrap">${fmtD(f.createdTime)}</b><br><small class="muted">${escHtml(BACKUP_TAGS[(f.appProperties&&f.appProperties.tag)||'']||'Backup')} · ${tam(f.size)}</small></div><button class="btn small" data-action="restaurarBackup" data-id="${escAttr(f.id)}">Restaurar</button></div>`).join(''):`<div class="muted" style="padding:8px 0">${gBackupsLoaded?'Nenhum backup ainda — o primeiro é criado no próximo salvamento depois de 7 dias, ou use o botão acima.':'Carregando…'}</div>`}</div>`:''}
-    ${prevAt?`<p class="hint" style="margin-top:10px">🕘 Existe uma cópia local da versão que estava neste aparelho antes da última atualização vinda do Drive (${fmtD(prevAt)}). <button class="btn small" data-action="restaurarLocalAnterior" style="margin-left:6px">Restaurar versão local anterior</button></p>`:''}
+    ${prevAt?`<p class="hint keep" style="margin-top:10px">🕘 Existe uma cópia local da versão que estava neste aparelho antes da última atualização vinda do Drive (${fmtD(prevAt)}). <button class="btn small" data-action="restaurarLocalAnterior" style="margin-left:6px">Restaurar versão local anterior</button></p>`:''}
   </div>`;
 }
 function signInGoogle(){
