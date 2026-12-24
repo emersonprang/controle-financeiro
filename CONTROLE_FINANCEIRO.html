@@ -166,7 +166,7 @@ summary{cursor:pointer;font-weight:600;font-size:14px;min-height:44px;display:fl
 /* janelas */
 .qa-overlay{position:fixed;inset:0;background:rgba(20,20,30,.6);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px}
 #quickAddRoot{width:100%;max-width:480px}
-.qa-modal{background:var(--bg);border-radius:16px;padding:26px;max-height:92vh;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.qa-modal{background:var(--bg);border-radius:16px;padding:26px;max-height:92vh;overflow-y:auto;scroll-padding:32px 0 104px;display:flex;flex-direction:column;gap:14px}
 .qa-modal h3{margin:0;font-size:20px}
 .qa-field label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
 .qa-type-tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--alt)}.qa-type-tabs button{flex:1 1 auto;min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--text);font-size:14px;font-weight:600;cursor:pointer}.qa-type-tabs button.active{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.18)}
@@ -1146,6 +1146,24 @@ function applyQaTipoDefaults(){
 }
 function qaParcHintTxt(){return `O valor acima é o valor de <b>cada parcela</b>. Vou criar uma saída em ${qa.parcelas||2} meses seguidos a partir do mês escolhido, com "(1/${qa.parcelas||2})", "(2/${qa.parcelas||2})" etc. na descrição.`;}
 function qaFocus(k){const el=document.querySelector('#quickAddRoot [data-qa="'+k+'"]');if(el){el.focus();if(el.select&&el.type==='text')el.select();}}
+function qaMesOpts(){
+  const h=anoHoje(),l=[...new Set([...anosNavegaveis(),Number(qa.mes.split('-')[0])])].sort((a,b)=>a-b),ord=[h,...l.filter(a=>a>h),...l.filter(a=>a<h).reverse()];
+  return ord.map(a=>`<optgroup label="${a}">${MESES.map((mm,i)=>`<option value="${a}-${i}" ${`${a}-${i}`===qa.mes?'selected':''}>${mm}${a===h?'':'/'+a}</option>`).join('')}</optgroup>`).join('');
+}
+// "ano-mês" (mês de 0 a 11) da data informada, ou '' se estiver vazia ou com ano improvável (ex.: ainda sendo digitado).
+function qaMesDaData(){
+  const d=/^(\d{4})-(\d{2})-\d{2}$/.exec(qa.data||''),l=anosNavegaveis();if(!d)return '';
+  const a=Number(d[1]);return a<l[0]-1||a>l[l.length-1]+4?'':`${a}-${Number(d[2])-1}`;
+}
+function qaDataLabel(){
+  if(!qa.data||qa.mes!==qaMesDaData())return 'Data';
+  const [a,m]=qa.mes.split('-').map(Number);return `Data (lança em ${MESES[m]}/${a})`;
+}
+// A data define o mês do lançamento; se o mês for trocado depois, vale o mês escolhido.
+function qaSincronizarMes(campo){
+  if(campo==='data'){const k=qaMesDaData();if(k&&k!==qa.mes){qa.mes=k;document.querySelector('#quickAddRoot [data-qa="mes"]').innerHTML=qaMesOpts();}}
+  document.getElementById('qaDataLabel').textContent=qaDataLabel();
+}
 function renderQuickAddModal(){
   const overlay=document.getElementById('quickAddOverlay');
   const root=document.getElementById('quickAddRoot');
@@ -1153,8 +1171,7 @@ function renderQuickAddModal(){
   if(!qa){overlay.style.display='none';root.innerHTML='';return;}
   overlay.style.display='flex';
   const contaNames=state.contas.map(c=>c.nome);
-  const monthSelect=`<select class="inp" data-qa="mes">${(()=>{const h=anoHoje(),l=anosNavegaveis(),ord=[h,...l.filter(a=>a>h),...l.filter(a=>a<h).reverse()];
-    return ord.map(a=>`<optgroup label="${a}">${MESES.map((mm,i)=>`<option value="${a}-${i}" ${`${a}-${i}`===qa.mes?'selected':''}>${mm}${a===h?'':'/'+a}</option>`).join('')}</optgroup>`).join('');})()}</select>`;
+  const monthSelect=`<select class="inp" data-qa="mes">${qaMesOpts()}</select>`;
   let fields='';
   if(qa.tipo==='Despesa'){
     fields=`<div class="qa-field"><label>Subcategoria</label><select class="inp" data-qa="sub">${state.subD.map(s=>`<option value="${escAttr(s.nome)}" ${s.nome===qa.sub?'selected':''}>${escHtml(s.nome)}</option>`).join('')}</select></div>
@@ -1182,7 +1199,7 @@ function renderQuickAddModal(){
     <div class="qa-field"><label>Descrição</label><input type="text" class="inp" data-qa="desc" value="${escAttr(qa.desc)}" placeholder="Ex: Farmácia São João"></div>
     <div class="qa-field"><label>Valor (R$)</label><input type="text" autocomplete="off" enterkeyhint="done" class="inp money" data-qa="valor" data-money="1" value="${fmtNum(qa.valor)}" title="Aceita contas: 24+6, 100/4, 12,5*3"></div>
     ${fields}
-    <div class="qa-field"><label>Data</label><input type="date" class="inp" data-qa="data" value="${qa.data||''}"></div>
+    <div class="qa-field"><label id="qaDataLabel">${qaDataLabel()}</label><input type="date" class="inp" data-qa="data" value="${qa.data||''}"></div>
     <div class="qa-actions">
       <button class="btn ghost" data-action="qaCancel">Cancelar</button>
       <button class="btn" data-action="qaSubmit">Salvar lançamento</button>
@@ -1197,6 +1214,7 @@ function submitQuickAdd(){
   const valor=Number(qa.valor)||0;
   if(!desc){alert('Informe uma descrição para o lançamento.');return;}
   if(valor<=0){alert('Informe um valor maior que zero.');return;}
+  if(qa.data&&!qaMesDaData()){alert(`Confira o ano da data: ${Number(qa.data.slice(0,4))}.`);qaFocus('data');return;}
   const mesTxt=MESES[m]+(ano===anoHoje()?'':'/'+ano);
   if(qa.tipo==='Transferência'&&qa.conta&&qa.destino&&qa.conta===qa.destino){alert('Escolha contas de origem e destino diferentes.');return;}
   const D=garantirAno(ano).meses;
@@ -1272,6 +1290,7 @@ document.addEventListener('change',e=>{
     if(t.dataset.qa==='tipo')applyQaTipoDefaults();
     /* Não recria o formulário a cada campo (isso fazia o Tab voltar ao início): só atualiza o que mudou */
     if(t.dataset.money)t.value=fmtNum(v);
+    if(t.dataset.qa==='data'||t.dataset.qa==='mes')qaSincronizarMes(t.dataset.qa);
     if(t.dataset.qa==='parcelas'){const h=document.getElementById('qaParcHint');if(h)h.innerHTML=qaParcHintTxt();}
     if(t.dataset.qa==='parcelado'){renderQuickAddModal();qaFocus('parcelado');}
     return;
