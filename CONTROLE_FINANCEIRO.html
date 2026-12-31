@@ -121,6 +121,10 @@ table.tbl thead th{color:var(--muted);font-weight:600;border-bottom-color:var(--
 table.tbl tr.calc td{font-weight:700}table.tbl tr.calc-n td{font-weight:400}
 table.tbl td small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
 table.ano{min-width:1010px}
+.catbtn{display:flex;align-items:center;gap:6px;width:100%;min-height:36px;margin:-8px 0;padding:0;border:0;background:transparent;color:inherit;font-weight:inherit;text-align:left;cursor:pointer}.catbtn:hover{color:var(--primary-text)}
+.catbtn svg{color:var(--primary-text);transform:rotate(-90deg)}.catbtn[aria-expanded=true] svg{transform:none}.catbtn[aria-expanded=true]{font-weight:700}
+table.tbl tr.subcat td{color:var(--muted);font-weight:400}table.tbl tr.subcat td:first-child{padding-left:22px;overflow-wrap:anywhere}
+@media(max-width:760px){.catbtn{min-height:44px}}
 table.tbl .inp{min-height:36px;min-width:76px;padding:0 6px;font-size:13px;border-color:transparent;background:transparent;border-radius:8px}
 table.tbl .inp:hover{border-color:var(--ctl)}table.tbl .inp:focus{border-color:var(--primary-text);background:var(--bg)}
 table.form td,table.form th{text-align:left;padding:6px 4px}table.form td:first-child{min-width:0}
@@ -1448,7 +1452,7 @@ const cab=(t,ex='',h='h2')=>`<div class="cardhead"><${h}>${t}</${h}>${ex}</div>`
 const lin=(a,b,o={})=>`<div class="lin ${o.c||''}">${o.i||''}<span class="n">${a}</span><span class="x ${o.x||''}">${b}</span></div>`;
 const campo=(l,c,cls='')=>`<label class="campo ${cls}">${l}${c}</label>`;
 // Tabela com 12 meses: linhas = [título, valores ou células, total]
-const tabAno=(linhas,tot,canto='Em reais',ult='Ano')=>`<div class="scrollx"><table class="tbl ano"><thead><tr><th>${canto}</th>${MESES.map((_,i)=>`<th>${mesCurto(i)}</th>`).join('')}<th>${ult}</th></tr></thead><tbody>${linhas.map(r=>`<tr><td>${r[0]}</td>${r[1].map(v=>`<td>${typeof v==='number'?inteiro(v):v}</td>`).join('')}<td>${typeof r[2]==='number'?inteiro(r[2]):r[2]}</td></tr>`).join('')}${tot?`<tr class="calc"><td>Total</td>${tot.map(v=>`<td>${inteiro(v)}</td>`).join('')}<td>${inteiro(soma(tot))}</td></tr>`:''}</tbody></table></div>`;
+const tabAno=(linhas,tot,canto='Em reais',ult='Ano')=>`<div class="scrollx"><table class="tbl ano"><thead><tr><th>${canto}</th>${MESES.map((_,i)=>`<th>${mesCurto(i)}</th>`).join('')}<th>${ult}</th></tr></thead><tbody>${linhas.map(r=>`<tr${r[3]||''}><td>${r[0]}</td>${r[1].map(v=>`<td>${typeof v==='number'?inteiro(v):v}</td>`).join('')}<td>${typeof r[2]==='number'?inteiro(r[2]):r[2]}</td></tr>`).join('')}${tot?`<tr class="calc"><td>Total</td>${tot.map(v=>`<td>${inteiro(v)}</td>`).join('')}<td>${inteiro(soma(tot))}</td></tr>`:''}</tbody></table></div>`;
 const semAjustes=()=>state.catD.map((k,i)=>({k,i})).filter(x=>_lc(x.k)!=='ajustes');
 const TX={
   atual:'Valor de hoje nas contas e carteiras, só com o que já está Recebido ou Pago, inclusive Ajustes. Não inclui investimentos. Fatura de cartão só sai daqui quando é paga.',
@@ -1509,7 +1513,7 @@ function renderDashboard(){
 const abas=(at,l)=>`<div class="tabs" role="group" aria-label="Seções">${l.map(([id,t])=>`<button type="button" class="tabbtn ${id===at?'on':''}" data-tab="${id}" ${id===at?'aria-current="page"':''}>${t}</button>`).join('')}</div>`;
 const abasPlan=at=>abas(at,[['salario','Salário'],['planner','Orçamento'],['metas','Metas']]);
 const abasPat=at=>abas(at,[['investimentos','Investimentos'],['resumo','Resumo do ano']]);
-let planMes=mesHoje(),mostrarVazias=false,metaAberta=-1,rendPct=false;
+let planMes=mesHoje(),mostrarVazias=false,catAbertas=new Set(),metaAberta=-1,rendPct=false;
 const pilulas=()=>`<div class="pills" role="group" aria-label="Mês">${MESES.map((x,i)=>`<button type="button" class="chip ${i===planMes?'on':''}" data-action="planMes" data-m="${i}" aria-pressed="${i===planMes}" aria-label="${x}">${mesCurto(i)}</button>`).join('')}</div>`;
 function renderSalario(){
   const c=computeAll(),m=planMes,s=c.sal[m],f=c.fer[m],d=c.dec[m],md=state.salario.meses[m],P=`salario.meses.${m}.`;
@@ -1581,6 +1585,11 @@ function renderInvestimentos(){
 function renderResumo(){
   const c=computeAll(),ano=Number(state.meta.ano),E=soma(c.totalReceitas),S=soma(c.totalDespesas),ate=mesRef(),w=celular()?350:window.innerWidth<1300?400:560,h=celular()?200:window.innerWidth<1300?220:260;
   const cats=semAjustes().map(x=>({k:x.k,a:c.catReal[x.i],v:soma(c.catReal[x.i])})).filter(x=>x.v).sort((a,b)=>b.v-a.v),mx=cats.length?cats[0].v:1,tc=soma(cats.map(x=>x.v));
+  // Cada categoria abre a lista das suas subcategorias; as linhas já vêm na tabela e só trocam o "hidden".
+  const porSub={};state.meses.forEach((M,m)=>(M.desp||[]).forEach(x=>{const a=porSub[x.sub]=porSub[x.sub]||Array(12).fill(0);a[m]=round2(a[m]+(Number(x.valor)||0));}));
+  const catDe={};state.subD.forEach(s=>catDe[s.nome]=s.cat);
+  const linhasCat=cats.flatMap(x=>{const on=catAbertas.has(x.k),subs=Object.keys(porSub).filter(n=>catDe[n]===x.k&&porSub[n].some(v=>v)).map(n=>({n,a:porSub[n],v:soma(porSub[n])})).sort((a,b)=>b.v-a.v);
+    return [[`<button type="button" class="catbtn" data-action="abrirCat" data-k="${escAttr(x.k)}" aria-expanded="${on}">${ico('baixo',16)}<span>${escHtml(x.k)}</span></button>`,x.a,x.v],...subs.map(s=>[escHtml(s.n),s.a,s.v,` class="subcat" data-cat="${escAttr(x.k)}"${on?'':' hidden'}`])];});
   return `${abasPat('resumo')}
   <div class="sec" style="gap:18px"><div class="stats">${stat('Entradas do ano',E,'Projeção do ano: tudo o que foi lançado, recebido ou A Receber. Ajustes ficam fora.','pos')}${stat('Saídas do ano',S,'Projeção do ano: tudo o que foi lançado, pago ou A Pagar. Ajustes ficam fora.')}${stat('Resultado do ano',round2(E-S),'Projeção: entradas do ano menos saídas do ano, sem Ajustes.')}</div>
   <div class="stats m">${stat('Caixa atual',c.cxFinal[11],TX.atual)}${stat('Caixa final do ano',c.cxFinalProj[11],`Projeção para 31/12/${ano}: caixa atual, mais o que está A Receber, menos o que está A Pagar e menos a fatura em aberto dos cartões. Inclui Ajustes. Em ano encerrado, é o valor real.`)}${stat('Investido',c.investSaldo[11],TX.inv)}${stat('Patrimônio total atual',c.saldoGeralReal[11],TX.pat)}</div></div>
@@ -1588,7 +1597,7 @@ function renderResumo(){
   <section class="sec">${cab('Evolução do saldo')}${dica('Saldo no fim de cada mês, só com o que está Recebido ou Pago. Inclui Ajustes.')}${legenda([['Patrimônio','bar'],['Caixa','bar2']])}${grafLinhas([{l:'Patrimônio',c:'bar',v:c.saldoGeralReal},{l:'Caixa',c:'bar2',v:c.cxFinal}],w,h,ate)}</section></div>
   <div class="cols"><section class="sec">${cab('Saídas por categoria no ano')}${dica(TX.cat)}<div style="display:flex;flex-direction:column;gap:14px">${cats.map(x=>`<div><div class="cardhead"><span style="font-weight:500">${escHtml(x.k)}</span><span><b>${num(x.v)}</b> <span class="muted" style="font-size:13px">${Math.round(x.v/tc*100)}%</span></span></div><div style="height:8px;border-radius:4px;background:var(--bar);width:${(x.v/mx*100).toFixed(1)}%"></div></div>`).join('')||'<p class="muted" style="margin:0">Nenhuma saída lançada.</p>'}</div></section>
   <section class="sec">${cab('Saldo por conta')}${dica(TX.saldos)}${listaSaldos(c.snaps[11])}</section></div>
-  <section class="sec">${cab('Saídas por categoria, mês a mês')}${dica(TX.cat)}${tabAno(cats.map(x=>[escHtml(x.k),x.a,x.v]),MESES.map((_,m)=>soma(cats.map(x=>x.a[m]))))}</section>`;
+  <section class="sec">${cab('Saídas por categoria, mês a mês')}${dica(TX.cat)}${tabAno(linhasCat,MESES.map((_,m)=>soma(cats.map(x=>x.a[m]))))}</section>`;
 }
 /* ---- Lançamentos ---- */
 let saldosAbertos=null;
@@ -1820,6 +1829,9 @@ function acaoUI(a,btn,i,m){
     case 'abrirLanc': irAba('m'+m);lancFiltro='todos';lancCols=lancColsVazio();lancMes=lancAno*12+m;lancOpen.clear();lancOpen.add(d.k);lancFocusKey=d.k;renderCurrent();return true;
     case 'verPend': irAba('m'+m);lancFiltro='pend';lancCols=lancColsVazio();topo();return true;
     case 'planMes': planMes=m;renderCurrent();document.querySelector(`[data-action="planMes"][data-m="${m}"]`)?.focus();return true;
+    case 'abrirCat': {
+      const k=d.k,on=!catAbertas.has(k);if(on)catAbertas.add(k);else catAbertas.delete(k);
+      btn.setAttribute('aria-expanded',on);btn.closest('table').querySelectorAll('tr.subcat').forEach(t=>{if(t.dataset.cat===k)t.hidden=!on;});return true;}
     case 'vazias': mostrarVazias=!mostrarVazias;renderCurrent();return true;
     case 'rendPct': rendPct=!!d.v;renderCurrent();return true;
     case 'editarMeta': metaAberta=metaAberta===i?-1:i;renderCurrent();return true;
